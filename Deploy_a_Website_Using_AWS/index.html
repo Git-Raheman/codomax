@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Sheet</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color: #222;
+    }
+    h1 {
+      margin-bottom: 1rem;
+    }
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    button {
+      padding: 0.5rem 1rem;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 0.5rem;
+      text-align: left;
+    }
+    th {
+      background: #f4f4f4;
+    }
+    td input {
+      width: 100%;
+      border: none;
+      outline: none;
+      font: inherit;
+      background: transparent;
+    }
+    #status {
+      font-size: 0.9rem;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <h1>Simple Sheet</h1>
+  <div class="actions">
+    <button id="addBtn">+ Add Row</button>
+    <button id="saveBtn">Save</button>
+    <span id="status"></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Notes</th>
+      </tr>
+    </thead>
+    <tbody id="sheetBody"></tbody>
+  </table>
+
+  <script>
+    const tbody = document.getElementById('sheetBody');
+    const statusEl = document.getElementById('status');
+
+    function addRow(row = { name: '', email: '', notes: '' }) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="text" value="${escapeHtml(row.name)}" /></td>
+        <td><input type="text" value="${escapeHtml(row.email)}" /></td>
+        <td><input type="text" value="${escapeHtml(row.notes)}" /></td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    async function loadRows() {
+      statusEl.textContent = 'Loading...';
+      try {
+        const res = await fetch('/api/rows');
+        const rows = await res.json();
+        tbody.innerHTML = '';
+        if (rows.length === 0) {
+          addRow();
+        } else {
+          rows.forEach(addRow);
+        }
+        statusEl.textContent = '';
+      } catch (err) {
+        statusEl.textContent = 'Failed to load data.';
+      }
+    }
+
+    async function saveRows() {
+      statusEl.textContent = 'Saving...';
+      const rows = Array.from(tbody.querySelectorAll('tr')).map((tr) => {
+        const inputs = tr.querySelectorAll('input');
+        return {
+          name: inputs[0].value.trim(),
+          email: inputs[1].value.trim(),
+          notes: inputs[2].value.trim(),
+        };
+      });
+
+      try {
+        const res = await fetch('/api/rows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rows }),
+        });
+        if (!res.ok) throw new Error('Save failed');
+        statusEl.textContent = 'Saved!';
+      } catch (err) {
+        statusEl.textContent = 'Error saving to MySQL.';
+      }
+    }
+
+    document.getElementById('addBtn').addEventListener('click', () => addRow());
+    document.getElementById('saveBtn').addEventListener('click', saveRows);
+
+    loadRows();
+  </script>
+</body>
+</html>
